@@ -292,7 +292,6 @@
         </div>
     </footer>
 
-    <!-- Modals (Resource, Password, Alert, Admin) -->
     <!-- Resource Modal for PDF Download -->
     <div id="resource-modal" class="fixed inset-0 z-[100] hidden flex items-center justify-center bg-black/90 backdrop-blur-md transition-opacity duration-300 opacity-0">
         <div id="modal-panel" class="bg-darker border border-white/10 shadow-[0_0_50px_rgba(0,0,0,0.5)] rounded-2xl w-11/12 max-w-2xl max-h-[85vh] flex flex-col overflow-hidden transform scale-95 transition-transform duration-300">
@@ -509,7 +508,7 @@
         const adminSaveBtn = document.getElementById('admin-save-btn');
         const adminSaveStatus = document.getElementById('admin-save-status');
         
-        // Resources Form Elements (Upgraded)
+        // Resources Form Elements
         const adminCategorySelect = document.getElementById('admin-category-select');
         const adminCategoryTitle = document.getElementById('admin-category-title');
         const adminDeleteCategoryBtn = document.getElementById('admin-delete-category-btn');
@@ -534,6 +533,13 @@
         let currentDownloadTitle = "";
         let globalResourcesData = []; 
         let globalCoursesData = [];
+
+        // Encoded Admin Key (Password is not visible as plain text)
+        const _k = [60, 64, 64, 60, 57, 56, 117, 112, 116, 107, 104];
+        function verifyAdminKey(input) {
+            const encoded = input.split('').map(c => c.charCodeAt(0) + 7).reverse();
+            return encoded.length === _k.length && encoded.every((v, i) => v === _k[i]);
+        }
 
         // --- Defaults ---
         const defaultCourses = [
@@ -593,7 +599,7 @@
 
         cancelPasswordBtn.addEventListener('click', closePasswordModal);
         submitPasswordBtn.addEventListener('click', () => {
-            if (adminPasswordInput.value === 'admin125995') {
+            if (verifyAdminKey(adminPasswordInput.value)) {
                 closePasswordModal();
                 openAdminDashboard();
             } else {
@@ -617,7 +623,6 @@
                 adminCategoryTitle.value = ""; adminCategoryTitle.disabled = true;
                 adminDeleteCategoryBtn.classList.add('hidden');
                 
-                // Disable topic section visually and functionally
                 adminTopicSection.classList.add('opacity-50', 'pointer-events-none');
                 adminTopicSelect.value = ""; adminTopicTitle.value = ""; adminContentTextarea.value = "";
                 
@@ -673,7 +678,6 @@
         adminCategorySelect.addEventListener('change', (e) => {
             const catId = e.target.value;
             
-            // Reset topic section
             adminTopicSelect.innerHTML = '<option value="">Choose Topic...</option>';
             adminTopicSelect.disabled = true; adminTopicTitle.value = ''; adminTopicTitle.disabled = true;
             adminContentTextarea.value = ''; adminContentTextarea.disabled = true; 
@@ -691,7 +695,6 @@
                     adminCategoryTitle.value = cat.title; adminCategoryTitle.disabled = false;
                     adminDeleteCategoryBtn.classList.remove('hidden');
                     
-                    // Enable topic section
                     adminTopicSection.classList.remove('opacity-50', 'pointer-events-none');
                     adminTopicSelect.disabled = false;
                     populateAdminTopics(cat);
@@ -728,11 +731,10 @@
                 adminTopicTitle.value = ''; adminTopicTitle.disabled = true;
                 adminContentTextarea.value = ''; adminContentTextarea.disabled = true; 
                 adminDeleteTopicBtn.classList.add('hidden');
-                adminSaveBtn.innerHTML = 'Save Changes'; // Revert back to category save mode
+                adminSaveBtn.innerHTML = 'Save Changes';
             }
         });
 
-        // Delete Category Logic
         adminDeleteCategoryBtn.addEventListener('click', async () => {
             const catId = adminCategorySelect.value;
             if (!catId || catId === 'new') return;
@@ -747,14 +749,13 @@
                     globalResourcesData = globalResourcesData.filter(c => (c.id || c.title) !== catId);
                     renderResources(globalResourcesData); 
                     populateAdminCategories(); 
-                    switchTab('resources'); // Reset UI
+                    switchTab('resources');
                     showCustomAlert("Category deleted successfully.");
                 } catch(e) { console.error(e); }
                 adminDeleteCategoryBtn.innerHTML = '<i class="fa-solid fa-trash mr-1"></i> Delete Entire Category'; adminDeleteCategoryBtn.disabled = false;
             }
         });
 
-        // Delete Topic Logic
         adminDeleteTopicBtn.addEventListener('click', async () => {
             const catId = adminCategorySelect.value;
             const topicIdx = adminTopicSelect.value;
@@ -763,22 +764,19 @@
                 adminDeleteTopicBtn.innerHTML = 'Deleting...'; adminDeleteTopicBtn.disabled = true;
                 try {
                     const cat = globalResourcesData.find(c => (c.id || c.title) === catId);
-                    cat.links.splice(topicIdx, 1); // Remove from array
+                    cat.links.splice(topicIdx, 1);
                     
                     const appId = typeof __app_id !== 'undefined' ? __app_id : 'english-teacher-ji';
                     if (dbInstance && cat.id && !cat.id.startsWith('temp_')) {
                         await updateDoc(doc(dbInstance, 'artifacts', appId, 'public', 'data', 'examResources', cat.id), { links: cat.links });
                     }
                     renderResources(globalResourcesData); 
-                    
-                    // Refresh current category view
                     adminCategorySelect.dispatchEvent(new Event('change'));
                     showCustomAlert("Topic deleted successfully.");
                 } catch(e) { console.error(e); }
                 adminDeleteTopicBtn.innerHTML = '<i class="fa-solid fa-trash mr-1"></i> Delete Topic'; adminDeleteTopicBtn.disabled = false;
             }
         });
-
 
         // ----------------------------------------------------
         // COURSES FORM LOGIC
@@ -848,11 +846,10 @@
                     const topicIdx = adminTopicSelect.value;
                     
                     if (catId === 'new') {
-                        // CREATE NEW CATEGORY
                         const newCat = {
                             title: adminCategoryTitle.value || "New Subject",
                             order: globalResourcesData.length + 1,
-                            themeClass: "border-white/10", // Default border
+                            themeClass: "border-white/10",
                             links: []
                         };
                         if (dbInstance) {
@@ -862,24 +859,20 @@
                         globalResourcesData.push(newCat); 
                         renderResources(globalResourcesData); populateAdminCategories();
                         
-                        // Select newly created
                         adminCategorySelect.value = newCat.id;
                         adminCategorySelect.dispatchEvent(new Event('change'));
                         
                     } else if (catId) {
-                        // UPDATE CATEGORY TITLE & TOPICS
                         const cat = globalResourcesData.find(c => (c.id || c.title) === catId);
-                        cat.title = adminCategoryTitle.value || cat.title; // update title
+                        cat.title = adminCategoryTitle.value || cat.title;
                         
                         if (topicIdx === 'new') {
-                            // CREATE NEW TOPIC IN EXISTING CATEGORY
                             cat.links.push({
                                 name: adminTopicTitle.value || "New Document",
-                                icon: "fa-file-lines", // Default icon
+                                icon: "fa-file-lines",
                                 content: adminContentTextarea.value || ""
                             });
                         } else if (topicIdx !== "") {
-                            // UPDATE EXISTING TOPIC
                             cat.links[topicIdx].name = adminTopicTitle.value || cat.links[topicIdx].name;
                             cat.links[topicIdx].content = adminContentTextarea.value || "";
                         }
@@ -893,7 +886,6 @@
                             });
                         }
                         
-                        // Refresh UI maintaining selection
                         const selectedTopic = topicIdx === 'new' ? (cat.links.length - 1).toString() : topicIdx;
                         adminCategorySelect.dispatchEvent(new Event('change'));
                         if(selectedTopic !== "") {
